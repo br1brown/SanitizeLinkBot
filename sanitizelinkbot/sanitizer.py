@@ -48,6 +48,12 @@ class _Arrivo:
     url: str
     segnali: PageSignals | None
     titolo: str | None = None
+    provvisorio: bool = False  # rete caduta o sito in affanno: il risultato non va in cache
+
+
+def _momentaneo(segnali: PageSignals) -> bool:
+    """True per una risposta che non dice nulla del link: troppe richieste o server in errore."""
+    return segnali.status == 429 or segnali.status >= 500
 
 
 def _dominio(url: str) -> str:
@@ -109,11 +115,13 @@ class Sanitizer:
         # Elaborazioni in corso: due richieste contemporanee dello stesso link (gruppi
         # diversi, query inline ripetute) condividono lo stesso lavoro
         self._in_corso: dict[str, asyncio.Task] = {}
-        # URL la cui rete ha appena fallito: il risultato è di ripiego, non va in cache
+        # Chiavi di cache con un risultato di ripiego (rete caduta, 429, 5xx): non ci entrano
         self._esiti_provvisori: set[str] = set()
 
         # Semaforo: senza limite un batch di 50 URL lancerebbe 50 richieste simultanee
         self._semaforo = asyncio.Semaphore(conf.max_concurrency)
+        # Un messaggio pieno di link lenti ne occupa al massimo metà: il resto è per le altre chat
+        self._max_per_messaggio = max(1, conf.max_concurrency // 2)
 
     # --- SESSIONE ---
 
@@ -151,7 +159,7 @@ class Sanitizer:
             return url, None
 
         # La chiave include le opzioni perché show_title=True produce un risultato diverso
-        chiave = f"{completo}|{opts.show_title}|{opts.use_privacy_frontend}"
+        chiave = self._chiave(completo, opts)
         in_cache = self._cache.get(chiave)
         if in_cache is not None:
             return in_cache
@@ -164,13 +172,17 @@ class Sanitizer:
         # shield: se chi ha chiesto per primo viene annullato, gli altri aspettano ancora
         return await asyncio.shield(lavoro)
 
+    @staticmethod
+    def _chiave(url: str, opts: SanitizerOpts) -> str:
+        return f"{url}|{opts.show_title}|{opts.use_privacy_frontend}"
+
     async def _elabora(
         self, url: str, chiave: str, opts: SanitizerOpts
     ) -> tuple[str, str | None]:
         """Esegue la pipeline e mette in cache il risultato, se è definitivo."""
         risultato = await self._sanitize_url_impl(url, opts=opts)
-        if url in self._esiti_provvisori:
-            self._esiti_provvisori.discard(url)  # rete caduta: riproveremo
+        if chiave in self._esiti_provvisori:
+            self._esiti_provvisori.discard(chiave)  # la prossima volta riproveremo
         else:
             self._cache.set(chiave, risultato)
         return risultato
@@ -185,12 +197,24 @@ class Sanitizer:
         Se la pulizia fallisce si tiene la destinazione così com'è: meglio un link
         funzionante con tracker che un link rotto.
         """
-        arrivo = await self._raggiungi(url, opts)
+        # Ogni fase ha un tetto complessivo: tentativi, hop e verifiche sommano più richieste, e un
+        # server che risponde a gocce le porterebbe tutte al timeout
         try:
-            pulito, titolo = await self._pulisci(arrivo, opts)
+            arrivo = await asyncio.wait_for(self._raggiungi(url, opts), self.conf.timeout_sec)
+        except asyncio.TimeoutError:
+            arrivo = _Arrivo(self.cleaner.unwrap(url), None, provvisorio=True)
+        try:
+            pulito, titolo = await asyncio.wait_for(
+                self._pulisci(arrivo, opts), self.conf.timeout_sec
+            )
+        except asyncio.TimeoutError:
+            pulito, titolo = self._solo_tracker_certi(arrivo.url), arrivo.titolo
+            arrivo.provvisorio = True
         except Exception:
             logger.exception("Errore durante la pulizia: restituisco l'URL post-redirect")
             pulito, titolo = arrivo.url, arrivo.titolo
+        if arrivo.provvisorio:
+            self._esiti_provvisori.add(self._chiave(url, opts))
         if opts.use_privacy_frontend:
             pulito = self.TRADUCI_URL.translate(pulito)
         return pulito, titolo
@@ -212,12 +236,13 @@ class Sanitizer:
             arrivo = _Arrivo(segnali.final_url, segnali, segnali.title)
         else:
             arrivo = _Arrivo(self.cleaner.unwrap(url), None)
-            self._esiti_provvisori.add(url)
+        provvisorio = not segnali or _momentaneo(segnali)
 
         arrivo = await self._oltre_i_consensi(arrivo, opts)
         arrivo = self._oltre_il_muro(arrivo, url)
         arrivo = await self._versione_non_amp(arrivo, opts)
         arrivo.url = self._con_frammento_originale(arrivo.url, url)
+        arrivo.provvisorio = arrivo.provvisorio or provvisorio
         return arrivo
 
     async def _oltre_i_consensi(self, arrivo: _Arrivo, opts: SanitizerOpts) -> _Arrivo:
@@ -284,19 +309,23 @@ class Sanitizer:
 
     # --- 2. PULIZIA ---
 
+    def _solo_tracker_certi(self, url: str) -> str:
+        """Toglie ciò che non richiede prove. Dominio in whitelist, o firma che copre l'intera
+        query: non si tocca nulla."""
+        if _dominio(url) in self.DOMAIN_WHITELIST or url_firmato(url):
+            return url
+        # ClearURLs prima (parametri per-dominio), poi generici: l'ordine conta perché
+        # ClearURLs può modificare l'URL in modo che il secondo step trovi parametri diversi
+        return self.cleaner.strip_tracking_params(self.cleaner.clean_with_clearurls(url))
+
     async def _pulisci(
         self, arrivo: _Arrivo, opts: SanitizerOpts
     ) -> tuple[str, str | None]:
         """La versione più corta dell'URL che mostra ancora la stessa pagina."""
-        # Dominio in whitelist, o firma che copre l'intera query: non si tocca nulla
         if _dominio(arrivo.url) in self.DOMAIN_WHITELIST or url_firmato(arrivo.url):
             return arrivo.url, arrivo.titolo
 
-        # ClearURLs prima (parametri per-dominio), poi generici: l'ordine conta perché
-        # ClearURLs può modificare l'URL in modo che il secondo step trovi parametri diversi
-        pulito = self.cleaner.strip_tracking_params(
-            self.cleaner.clean_with_clearurls(arrivo.url)
-        )
+        pulito = self._solo_tracker_certi(arrivo.url)
 
         # Senza una pagina con cui confrontare (validazione disattivata, sito
         # irraggiungibile, 403/429/999 anti-bot) ci si ferma ai tracker certi: toglierli
@@ -316,6 +345,10 @@ class Sanitizer:
             )
             if confermato:
                 return candidato, titolo or arrivo.titolo
+            if confermato is None and candidato == pulito:
+                # Nessuna prova contraria: i tracker certi si tolgono comunque
+                arrivo.provvisorio = True
+                return pulito, arrivo.titolo
 
         # Segnali diversi: i parametri rimossi cambiavano il contenuto
         logger.info("Validazione fallita per l'URL pulito, restituisco l'URL post-redirect")
@@ -344,8 +377,9 @@ class Sanitizer:
         originale: PageSignals,
         basta_il_path: bool,
         opts: SanitizerOpts,
-    ) -> tuple[bool, str | None]:
-        """(True, titolo) se il candidato mostra la stessa pagina dell'originale."""
+    ) -> tuple[bool | None, str | None]:
+        """(True, titolo) se il candidato mostra la stessa pagina dell'originale, (None, None) se
+        il sito non ha risposto o era in affanno: non prova né l'una né l'altra cosa."""
         tolti = frozenset(nomi_parametri(pulito)) - frozenset(nomi_parametri(candidato))
         tentativo = (_dominio(candidato), tolti)
         if not basta_il_path and self._tentativi_falliti.get(tentativo):
@@ -361,8 +395,8 @@ class Sanitizer:
             segnali = await self.fetcher.fetch(candidato, opts)
         except Exception:
             segnali = None
-        if not segnali:
-            return False, None
+        if not segnali or _momentaneo(segnali):
+            return None, None
         if segnali.is_url_ok() and segnali.equivalent_to(originale, basta_il_path):
             return True, segnali.title  # titolo dall'URL pulito, più accurato
         # Si memorizza il fallimento solo davanti a una pagina valida e diversa:
@@ -393,9 +427,11 @@ class Sanitizer:
         if not url_index_map:
             return [("", None) for _ in normalized_inputs]
 
+        quota = asyncio.Semaphore(self._max_per_messaggio)
+
         async def process_one_url(input_url: str) -> tuple[str, str | None]:
-            # Il semaforo blocca qui le task in eccesso finché un'altra non termina
-            async with self._semaforo:
+            # I semafori bloccano qui le task in eccesso finché un'altra non termina
+            async with quota, self._semaforo:
                 try:
                     return await self.sanitize_url(input_url, opts=opts)
                 except Exception:

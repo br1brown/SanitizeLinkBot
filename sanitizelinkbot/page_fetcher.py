@@ -17,6 +17,7 @@ import aiohttp
 from .app_config import AppConfig
 from .chat_prefs import SanitizerOpts
 from .head_parser import leggi_head
+from .http_session import nuova_visita
 from .page_signals import PageSignals, title_matches_hostname
 from .utils import logger
 
@@ -190,6 +191,8 @@ class PageFetcher:
             max_bytes = 131_072
             chunk_size = 8_192
 
+        if _depth == 0:
+            nuova_visita()
         try:
             session = await self._get_session()
             # ClientTimeout per-richiesta: quello della sessione non si applica alle singole get()

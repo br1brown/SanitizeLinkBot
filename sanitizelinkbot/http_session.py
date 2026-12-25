@@ -6,12 +6,55 @@ import ipaddress
 import os
 import socket
 import ssl
+from contextvars import ContextVar
 
 import aiohttp
 import certifi
+from aiohttp.abc import AbstractCookieJar
+from yarl import URL
 
 from .app_config import AppConfig
 from .utils import logger
+
+
+_cookie_visita: ContextVar[aiohttp.CookieJar] = ContextVar("cookie_visita")
+
+
+def nuova_visita() -> None:
+    """Riparte senza cookie, come chi apre il link per la prima volta."""
+    _cookie_visita.set(aiohttp.CookieJar())
+
+
+class _CookiePerVisita(AbstractCookieJar):
+    """I cookie valgono solo dentro una visita (i suoi redirect). Condivisi, la pagina ricorderebbe
+    una scelta tolta dal link, e quella di un utente arriverebbe a un altro."""
+
+    def _jar(self) -> aiohttp.CookieJar:
+        if _cookie_visita.get(None) is None:
+            nuova_visita()
+        return _cookie_visita.get()
+
+    def __iter__(self):
+        return iter(self._jar())
+
+    def __len__(self) -> int:
+        return len(self._jar())
+
+    @property
+    def quote_cookie(self) -> bool:
+        return True
+
+    def clear(self, predicate=None) -> None:
+        self._jar().clear(predicate)
+
+    def clear_domain(self, domain: str) -> None:
+        self._jar().clear_domain(domain)
+
+    def update_cookies(self, cookies, response_url=URL()) -> None:
+        self._jar().update_cookies(cookies, response_url)
+
+    def filter_cookies(self, request_url):
+        return self._jar().filter_cookies(request_url)
 
 
 def e_pubblico(indirizzo: str) -> bool:
@@ -93,6 +136,7 @@ class HttpSession:
                     / 3,  # se non risponde in 1/3 del timeout, è giù
                 ),
                 connector=connector,
+                cookie_jar=_CookiePerVisita(),
             )
 
         return self._session
