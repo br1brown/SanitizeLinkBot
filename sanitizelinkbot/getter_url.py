@@ -6,7 +6,18 @@ from __future__ import annotations
 from .utils import logger
 import re
 from collections.abc import Iterable
-from telegram import MessageEntity
+
+import tldextract
+from telegram import InlineKeyboardMarkup, MessageEntity
+
+# Lista dei suffissi inclusa nel pacchetto: suffix_list_urls=() evita il download all'avvio
+_ESTRAI_TLD = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
+
+# TLD veri che in una frase sono quasi sempre estensioni di file ("leggi il readme.md")
+_TLD_ESTENSIONI = frozenset({"md", "py", "sh", "rs", "zip", "mov", "pl", "ps", "cc", "so"})
+
+_PUNTEGGIATURA_FINALE = ".,;:!?…'\"«»“”‘’"
+_PARENTESI = {")": "(", "]": "[", "}": "{"}
 
 
 class GetterUrl:
@@ -34,9 +45,48 @@ class GetterUrl:
         """Estrae URL da una stringa con la regex. Usato come fallback se mancano entità Telegram."""
         if not text:
             return []
-        url_list = [url_match.group(0) for url_match in cls._URL_REGEX.finditer(text)]
+        candidati = (
+            cls._rifila(url_match.group(0)) for url_match in cls._URL_REGEX.finditer(text)
+        )
+        url_list = [url for url in candidati if cls._plausibile(url)]
         logger.debug("Estratti %d URL dal testo", len(url_list))
         return url_list
+
+    @staticmethod
+    def _rifila(url: str) -> str:
+        """Toglie la punteggiatura della frase rimasta attaccata: "(vedi https://a.it/x)." """
+        while url:
+            ultimo = url[-1]
+            aperta = _PARENTESI.get(ultimo)
+            spaiata = aperta is not None and url.count(ultimo) > url.count(aperta)
+            if ultimo not in _PUNTEGGIATURA_FINALE and not spaiata:
+                break
+            url = url[:-1]
+        return url
+
+    @staticmethod
+    def _plausibile(url: str) -> bool:
+        """Scarta i falsi domini senza schema: "fatto.Poi", "readme.md", "v1.2.x"."""
+        if url.lower().startswith(("http://", "https://")):
+            return "://" in url and len(url.split("://", 1)[1]) > 0
+        host = re.split(r"[/?#:]", url, maxsplit=1)[0]
+        parti = _ESTRAI_TLD(host)
+        if not (parti.domain and parti.suffix):
+            return False
+        return host != url or parti.suffix.lower() not in _TLD_ESTENSIONI
+
+    @staticmethod
+    def urls_from_buttons(message) -> list[str]:
+        """URL dei pulsanti sotto il messaggio (tipici dei post inoltrati dai canali)."""
+        tastiera = getattr(message, "reply_markup", None)
+        if not isinstance(tastiera, InlineKeyboardMarkup):
+            return []
+        return [
+            pulsante.url
+            for riga in tastiera.inline_keyboard
+            for pulsante in riga
+            if pulsante.url and pulsante.url.lower().startswith(("http://", "https://"))
+        ]
 
     @staticmethod
     def urls_from_entities(
@@ -70,7 +120,7 @@ class GetterUrl:
 
     @classmethod
     def urls_from_message(cls, message) -> list[str]:
-        """Estrae URL da un messaggio Telegram: entità (testo + caption), poi regex come fallback.
+        """Estrae URL da un messaggio Telegram: entità (testo + caption) e pulsanti, poi regex come fallback.
         Gestisce sia messaggi di testo che messaggi con caption (foto, video, documenti).
         """
         collected: list[str] = []
@@ -78,6 +128,7 @@ class GetterUrl:
         collected.extend(
             cls.urls_from_entities(message.caption, message.caption_entities)
         )
+        collected.extend(cls.urls_from_buttons(message))
 
         if collected:
             # dict.fromkeys: deduplicazione O(n) che preserva l'ordine (più efficiente di un set)

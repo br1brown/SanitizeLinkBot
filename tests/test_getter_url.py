@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from telegram import MessageEntity
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, MessageEntity
 from sanitizelinkbot.getter_url import GetterUrl
 
 
@@ -83,7 +83,27 @@ class TestExtractUrls:
         assert GetterUrl.extract_urls("scrivimi a mario@example.com") == []
 
 
+    def test_sentence_punctuation_trimmed(self):
+        text = "vedi (https://a.it/x), «https://b.it/y» e https://it.wikipedia.org/wiki/A_(b)."
+        assert GetterUrl.extract_urls(text) == [
+            "https://a.it/x",
+            "https://b.it/y",
+            "https://it.wikipedia.org/wiki/A_(b)",
+        ]
+
+    def test_words_joined_by_a_dot_are_not_urls(self):
+        # Nei gruppi in modalità automatica facevano partire una pulizia a vuoto
+        assert GetterUrl.extract_urls("ho fatto.Poi leggi readme.md, versione v1.2.x") == []
+
+
 class TestUrlsFromMessage:
+    def test_inline_keyboard_buttons(self):
+        message = _message(text="nuovo post")
+        message.reply_markup = InlineKeyboardMarkup(
+            [[InlineKeyboardButton("Leggi", url="https://a.it/x"), InlineKeyboardButton("Ok", callback_data="k")]]
+        )
+        assert GetterUrl.urls_from_message(message) == ["https://a.it/x"]
+
     def test_prefers_entities_over_regex(self, monkeypatch):
         message = _message(text="testo", entities=["fake-entity"])
         monkeypatch.setattr(
