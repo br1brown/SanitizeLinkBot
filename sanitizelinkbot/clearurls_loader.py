@@ -13,11 +13,12 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import unquote, urlsplit, parse_qsl, urlencode, urlunsplit
+from urllib.parse import unquote
 from typing import Optional
 
 import aiohttp
 
+from .query_tools import filtra_query
 from .utils import logger
 
 CLEARURLS_RULES_URL = "https://rules2.clearurls.xyz/data.minify.json"
@@ -48,6 +49,9 @@ class ProviderRules:
     # Alternanza precompilata di rules + referral_marketing: un singolo passaggio del motore
     # regex invece di N match separati. None se il provider non ha regole parametro.
     combined_param_rule: Optional[re.Pattern]
+    # Estensione del progetto (non esiste in ClearURLs), usata da custom_providers.json:
+    # parametri che su questo dominio sono contenuto anche se altrove sono tracker
+    keep: Optional[re.Pattern] = None
 
 
 @dataclass
@@ -122,6 +126,7 @@ def _compile_provider(name: str, raw: dict) -> Optional[ProviderRules]:
         referral_marketing=compile_list("referralMarketing", _compile_param_rule),
         raw_rules=compile_list("rawRules"),
         combined_param_rule=combined_param_rule,
+        keep=_compile_param_rule("|".join(raw["keep"])) if raw.get("keep") else None,
     )
 
 
@@ -359,37 +364,23 @@ class ClearUrlsLoader:
                 result_url = raw_rule.sub(
                     "", result_url
                 )  # rimuove porzioni raw (es. tutto il query string)
-            if not provider.rules and not provider.referral_marketing:
-                continue
-            try:
-                parts = urlsplit(result_url)
-                params = parse_qsl(parts.query, keep_blank_values=True)
-                if provider.combined_param_rule:
-                    # Regex precompilata: un solo passaggio del motore per tutti i pattern
-                    match_fn = provider.combined_param_rule.match
-                    filtered = [
-                        (param_name, param_val)
-                        for param_name, param_val in params
-                        if not match_fn(param_name)
-                    ]
-                else:
-                    all_param_rules = list(provider.rules) + list(
-                        provider.referral_marketing
-                    )
-                    filtered = [
-                        (param_name, param_val)
-                        for param_name, param_val in params
-                        if not any(rule.match(param_name) for rule in all_param_rules)
-                    ]
-                if len(filtered) != len(params):
-                    # Ricostruiamo l'URL solo se qualcosa è cambiato: evita allocazioni inutili
-                    result_url = urlunsplit(
-                        parts._replace(query=urlencode(filtered, doseq=True))
-                    )
-            except Exception as exc:
-                logger.debug(
-                    "Pulizia dei parametri ClearURLs fallita per il provider %s: %s",
-                    provider.name,
-                    exc,
-                )
+            if provider.combined_param_rule:
+                # Regex precompilata: un solo passaggio del motore per tutti i pattern
+                match_fn = provider.combined_param_rule.match
+            else:
+                param_rules = provider.rules + provider.referral_marketing
+                if not param_rules:
+                    continue
+                # Default arg: lega le regole di QUESTO provider, non dell'ultimo del ciclo
+                match_fn = lambda name, rules=param_rules: any(r.match(name) for r in rules)
+            result_url = filtra_query(
+                result_url,
+                lambda name, match=match_fn: bool(match(name))
+                and not self.is_param_kept(name, providers),
+            )
         return result_url
+
+    @staticmethod
+    def is_param_kept(name: str, providers: list[ProviderRules]) -> bool:
+        """True se un provider dichiara il parametro come contenuto ("keep")."""
+        return any(p.keep and p.keep.match(name) for p in providers)
