@@ -49,6 +49,9 @@ class _CookiePerVisita(aiohttp.CookieJar):
     def update_cookies(self, cookies, response_url=URL()) -> None:
         self._jar().update_cookies(cookies, response_url)
 
+    def update_cookies_from_headers(self, headers, response_url) -> None:
+        self._jar().update_cookies_from_headers(headers, response_url)  # da qui entrano i Set-Cookie
+
     def filter_cookies(self, request_url):
         return self._jar().filter_cookies(request_url)
 

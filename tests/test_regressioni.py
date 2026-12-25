@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 import pytest
-from aiohttp import web
+from aiohttp import CookieJar, web
 from sanitizelinkbot.chat_prefs import SanitizerOpts
 from sanitizelinkbot.head_parser import leggi_head
 from sanitizelinkbot.http_session import e_pubblico
@@ -117,6 +117,12 @@ async def sito(conf):
             risposta = web.Response(text=f"<title>Lato {lato}</title>", content_type="text/html")
             risposta.set_cookie("lato", lato)
             return risposta
+        if percorso == "/porta":  # un sito che lascia entrare solo chi riporta il cookie del redirect
+            if "entrato" in request.cookies:
+                return web.Response(text="<title>Dentro</title>", content_type="text/html")
+            risposta = web.HTTPFound("/porta")
+            risposta.set_cookie("entrato", "1")
+            raise risposta
         if percorso == "/dopo":  # la verifica del link pulito trova il server in affanno
             if "fbclid" in query:
                 return web.Response(text="<title>Articolo vero</title>", content_type="text/html")
@@ -166,6 +172,14 @@ async def test_cookie_non_nascondono_un_parametro(sito):
     url, titolo = await san.sanitize_url(f"{base}/ricorda?lato=b", opts=OPTS)
     assert (url, titolo) == (f"{base}/ricorda?lato=b", "Lato b")
     assert (await san.sanitize_url(f"{base}/ricorda", opts=OPTS))[1] == "Lato nessuno"
+
+
+async def test_cookie_del_redirect_valgono_nella_visita_e_non_restano_in_comune(sito):
+    san, base, _ = sito
+    base = base.replace("127.0.0.1", "localhost")
+    assert (await san.sanitize_url(f"{base}/porta?fbclid=1", opts=OPTS))[1] == "Dentro"
+    comune = (await san._get_session()).cookie_jar
+    assert list(CookieJar.__iter__(comune)) == []  # il contenitore condiviso resta vuoto
 
 
 async def test_verifica_fallita_toglie_i_tracker_e_non_va_in_cache(sito):
