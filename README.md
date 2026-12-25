@@ -18,16 +18,21 @@ Funziona in chat private, gruppi e modalità inline.
 * Rimozione automatica dei parametri di tracking (`utm_*`, `fbclid`, `gclid`, ecc.)
 * Supporto a regole avanzate per dominio tramite database **ClearURLs** e **Debounce** (Brave)
 * Estrazione dell’URL reale da link wrapper (es. `l.facebook.com`, link di affiliazione, pagine AMP)
+* Regole dedicate alle piattaforme più condivise (Instagram, TikTok, X, Spotify, Amazon, Reddit, LinkedIn, Pinterest, eBay, Vinted…)
+* Smontaggio dei wrapper con codifica propria (Bing, Yahoo, Proofpoint, Substack) e di quelli aziendali (Outlook/Teams Safe Links, Slack)
 * Validazione del link finale per garantire coerenza con l’originale
+* URL firmati (S3, Azure, CloudFront, CDN di Discord e Facebook) lasciati intatti
 
 ### Gestione avanzata dei link
 
 * Follow automatico dei redirect (HTTP, meta refresh, alcuni JS)
 * Gestione delle pagine di consenso cookie (es. Google) fino alla destinazione reale
+* Recupero del link vero quando il sito risponde con un login o un captcha
+* Pagine AMP riportate alla versione normale
 * Retry automatico sui blip di rete transitori durante l'elaborazione
-* Estrazione intelligente dai messaggi Telegram (testo, caption, entità cliccabili)
+* Estrazione intelligente dai messaggi Telegram (testo, caption, entità cliccabili, pulsanti)
 * Elaborazione batch con concorrenza e deduplicazione
-* Cache LRU configurabile per migliorare le performance
+* Cache LRU con scadenza; richieste contemporanee dello stesso link elaborate una volta sola
 
 ### Privacy e frontend alternativi
 
@@ -176,11 +181,22 @@ Definisce le regole di pulizia:
 {
   "EXACT_KEYS": ["utm_source", "utm_medium", "fbclid", "gclid"],
   "PREFIX_KEYS": ["utm_", "mc_"],
-  "ENDS_WITH": ["_hsenc", "_hsmi"],
+  "ENDS_WITH": ["_clid", "clickid"],
+  "AMBIGUOUS_KEYS": ["cid", "variant"],
+  "AMBIGUOUS_ENDS_WITH": ["_id"],
+  "CONTENT_KEYS": ["id", "v", "page"],
   "FRAG_KEYS": ["utm", "ref"],
   "DOMAIN_WHITELIST": ["esempio.com"]
 }
 ```
+
+* `EXACT_KEYS`, `PREFIX_KEYS`, `ENDS_WITH`: tracker certi, rimossi ovunque
+* `AMBIGUOUS_*`: a volte tracker, a volte contenuto; rimossi solo se la pagina risulta provatamente la stessa
+* `CONTENT_KEYS`: identificano il contenuto; mai rimossi per tentativi
+
+### custom_providers.json
+
+Regole per singolo sito, nello stesso formato di ClearURLs (`urlPattern`, `rules`, `rawRules`, `redirections`, `exceptions`), con in più `keep`: parametri che su quel sito sono contenuto anche se altrove sono tracker (es. `ref` su GitHub).
 
 ---
 
@@ -191,7 +207,8 @@ Definisce le regole di pulizia:
 | TELEGRAM_BOT_TOKEN            | —       | Token del bot                |
 | SCANMALWARE_API_KEY           | —       | Opzionale: alza il rate limit di `/scan` (che funziona anche senza) |
 | BATCH_MAX_CONCURRENCY         | 6       | Link processati in parallelo |
-| CACHE_MAX_SIZE                | 100     | Dimensione cache             |
+| CACHE_MAX_SIZE                | 1000    | Dimensione cache             |
+| CACHE_TTL_SEC                 | 86400   | Validità di un risultato in cache (secondi) |
 | HTTP_MAX_REDIRECTS            | 30      | Limite redirect              |
 | HTTP_TIMEOUT_SEC              | 30      | Timeout richieste            |
 | HTTP_CONNECTIONS_PER_HOST     | 10      | Connessioni simultanee       |
@@ -235,8 +252,16 @@ sanitizelinkbot/
 ├── chat_prefs.py        # preferenze per chat (persistenza su file)
 ├── clearurls_loader.py  # download e aggiornamento del database ClearURLs
 ├── debounce_loader.py   # download e aggiornamento della lista Debounce (Brave)
-├── getter_url.py        # fetch HTTP, redirect, estrazione titolo
-├── sanitizer.py         # pipeline principale di pulizia
+├── getter_url.py        # estrazione degli URL dai messaggi Telegram
+├── head_parser.py       # canonical, titoli, AMP e redirect lato pagina
+├── http_session.py      # sessione HTTP condivisa: TLS, DNS, limiti
+├── link_rescue.py       # wrapper codificati, consensi, muri di login e captcha
+├── page_fetcher.py      # scarica la <head> di una pagina e segue i redirect interni
+├── page_signals.py      # confronto tra pagine: è la stessa?
+├── query_tools.py       # filtro della query senza ricodificarla, URL firmati
+├── result_cache.py      # cache LRU con scadenza
+├── sanitizer.py         # orchestra la pulizia di un link
+├── url_cleaner.py       # applica le regole agli URL, senza rete
 ├── telegram_handlers.py # handler dei comandi e messaggi Telegram
 ├── telegram_io.py       # parsing messaggi e formatting risposte
 ├── url_translator.py    # traduzione verso frontend alternativi

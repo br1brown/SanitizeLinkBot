@@ -1,5 +1,45 @@
 # Changelog
 
+## 2026-12-24
+
+### Link che prima si rompevano
+
+- Parametri come `product_id`, `cid`, `sig`, `variant` erano trattati da tracker e tolti anche quando identificavano la pagina. Ora sono "ambigui": spariscono solo se la pagina risulta provatamente la stessa.
+- Se il sito manda il bot su un login o un captcha (Facebook, Google, YouTube, X, LinkedIn...), il bot restituisce il link vero invece di quello della pagina di accesso.
+- I link Bing (`/ck/a`) perdevano la destinazione; gli URL firmati (S3, Azure, CloudFront) potevano perdere la firma.
+- I parametri che restano mantengono la codifica originale (`?foo` non diventa più `?foo=`).
+- Un `location = "..."` dentro una normale pagina di contenuto non viene più scambiato per un redirect.
+
+### Nuove casistiche
+
+- Regole dedicate a una trentina di piattaforme in `custom_providers.json`; per i contenuti con l'ID nel percorso (post, video, prodotti) sparisce qualunque parametro, anche futuro.
+- Wrapper: Bing, Yahoo, Proofpoint v1/v2/v3, Substack, Outlook/Teams Safe Links, Slack, Threads, WhatsApp, TikTok, Pinterest, Medium, Steam, VK, Google Immagini, Instant View di Telegram.
+- Pagine AMP riportate alla versione normale; meta refresh e redirect JS riconosciuti in più forme e seguiti fino a 3 passaggi.
+- Tracker incollati male (`?id=1?utm_source=x`, `&amp;utm_source=x`, `/pagina&utm_source=x`), nelle rotte `#/...` e `;jsessionid=` nel percorso.
+- Link nei pulsanti dei post inoltrati; punteggiatura finale esclusa; "fatto.Poi" e "readme.md" non sono più presi per link.
+- Frontend alternativi: YouTube live/embed, ricerche e hashtag di X, Google nazionale (`google.it`), schede immagini/video/notizie, luoghi e coordinate di Google Maps.
+
+### Robustezza (prove avversarie)
+
+- Una pagina costruita ad arte (es. migliaia di `<meta` mai chiusi) bloccava il bot per tutte le chat: ora la `<head>` si analizza in un solo passaggio, in tempo lineare.
+- Canonical o porte malformati non impediscono più la pulizia; URL malformati tornano invariati, anche in modalità inline.
+- Una pagina AMP o di login non può sostituire il link con quello di un sito estraneo.
+- Titoli oltre 300 caratteri troncati; URL oltre 8192 non analizzati.
+- `tests/test_avversari.py` ripete queste prove contro un server locale ostile.
+
+### Struttura
+
+- `sanitizer.py` (oltre 1200 righe) diviso per responsabilità: regole, rete, confronto tra pagine, cache, sessione. Vedi la struttura nel README.
+
+### Efficienza
+
+- Se la pagina dichiara come canonical proprio il link pulito, non serve una seconda richiesta di verifica; con 403/429 non si tentano confronti inutili e i tracker certi vengono tolti comunque.
+- Richieste contemporanee dello stesso link condivise; cache da 1000 voci con scadenza (`CACHE_TTL_SEC`); i fallimenti di rete non vengono più memorizzati.
+
+### Per chi ha un `keys.json` personalizzato
+
+Le nuove voci `AMBIGUOUS_KEYS`, `AMBIGUOUS_ENDS_WITH` e `CONTENT_KEYS` sono facoltative, ma senza di esse il file continua a comportarsi come prima sui parametri ambigui: conviene riprenderle da quello del repo.
+
 ## 2026-09-25
 
 ### `/scan` ora usa ScanMalware.com al posto di urlscan.io
