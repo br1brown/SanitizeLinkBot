@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from typing import Optional
 from urllib.parse import urlparse, urlsplit, urlunparse
 
+from .utils import urls_are_semantically_equivalent
+
 # Caratteri zero-width (U+200B..200D, FEFF) usati da alcuni siti per fingerprinting:
 # pre-compilata per non ricreare l'automa in _normalize_title.
 _RE_ZERO_WIDTH = re.compile(r"[\u200B-\u200D\uFEFF]")
@@ -20,7 +22,7 @@ _MAX_TITOLO = 300
 # Non dimostrano che due pagine siano la stessa.
 _RE_TITOLO_GENERICO = re.compile(
     r"^(?:just a moment|attention required|access denied|robot check|are you a robot"
-    r"|security check|checking your browser|please wait|loading|redirecting|forbidden"
+    r"|security check|checking your browser|client challenge|please wait|loading|redirecting|forbidden"
     r"|error|log ?in|sign ?in|accedi|captcha|untitled|un momento)\b",
     re.IGNORECASE,
 )
@@ -208,9 +210,14 @@ class PageSignals:
             return True
 
         # Se non c'è canonical, usiamo og:url come proxy — molti CMS lo impostano uguale
-        canonical_a = PageSignals._normalize_url_path(self.canonical or self.og_url)
-        canonical_b = PageSignals._normalize_url_path(other.canonical or other.og_url)
-        if canonical_a and canonical_b and canonical_a == canonical_b:
+        # La query conta: "/scheda?id=77" e "/scheda" sono due pagine diverse
+        canonical_a = self.canonical or self.og_url
+        canonical_b = other.canonical or other.og_url
+        if (
+            canonical_a
+            and canonical_b
+            and urls_are_semantically_equivalent(canonical_a, canonical_b)
+        ):
             return True
 
         if (

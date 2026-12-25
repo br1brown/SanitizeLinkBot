@@ -76,7 +76,7 @@ class TelegramIO:
     def build_plain_output(
         cleaned_link: tuple[str, str | None], opts: SanitizerOpts
     ) -> str:
-        """Variante per inline query: un solo URL, niente HTML (InputTextMessageContent non supporta parse_mode)."""
+        """Variante per inline query: un solo URL, testo semplice: senza parse_mode un "&amp;" resterebbe tale."""
         if not cleaned_link:
             return "nessun collegamento rilevato"
 
@@ -85,9 +85,8 @@ class TelegramIO:
         title = (maybe_title or "").strip()
 
         if opts.show_url and opts.show_title and title:
-            safe_title = html.escape(TelegramIO._neutralize_triggers(title))
-            parts.append(safe_title)
-        parts.append(html.escape(cleaned_url))
+            parts.append(TelegramIO._neutralize_triggers(title))
+        parts.append(cleaned_url)
 
         logger.debug(
             "Preparato l'output semplice (show_url=%s, show_title=%s)",

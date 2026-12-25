@@ -24,7 +24,7 @@ from .chat_prefs import SanitizerOpts
 from .clearurls_loader import ClearUrlsLoader
 from .debounce_loader import DebounceLoader
 from .http_session import HttpSession
-from .link_rescue import aggira_muro, destinazione_consenso, dominio_base
+from .link_rescue import aggira_muro, destinazione_consenso, dominio_base, e_un_consenso
 from .page_fetcher import PageFetcher
 from .page_signals import PageSignals
 from .query_tools import nomi_parametri, url_firmato
@@ -222,15 +222,20 @@ class Sanitizer:
 
     async def _oltre_i_consensi(self, arrivo: _Arrivo, opts: SanitizerOpts) -> _Arrivo:
         """Supera gli interstitial di consenso (es. consent.google.com), anche in catena."""
+        ultima = None
         for _ in range(self.conf.max_consent_hops):
             destinazione = destinazione_consenso(arrivo.url)
-            if not destinazione:
+            if not destinazione or destinazione == ultima:
                 break
+            ultima = destinazione
             logger.debug("Pagina di consenso su %s: la supero", _dominio(arrivo.url))
             segnali = await self.do_redirect(destinazione, opts)
             if not segnali:
                 return _Arrivo(destinazione, None)
             arrivo = _Arrivo(segnali.final_url, segnali, segnali.title)
+        # Il sito rimanda sempre al consenso: vale il link che voleva aprire, non quella pagina
+        if ultima and e_un_consenso(arrivo.url):
+            return _Arrivo(ultima, None)
         return arrivo
 
     def _oltre_il_muro(self, arrivo: _Arrivo, url_iniziale: str) -> _Arrivo:
@@ -269,7 +274,10 @@ class Sanitizer:
         I fragment non vengono mai inviati al server, quindi il redirect li perde.
         """
         prima, dopo = urlsplit(url_iniziale), urlsplit(url)
-        stesso_documento = prima[:3] == dopo[:3]  # schema, host, percorso
+        # Il passaggio a https, "www." o la barra finale non cambiano documento
+        stesso_documento = _dominio(url_iniziale) == _dominio(url) and (
+            prima.path.rstrip("/") == dopo.path.rstrip("/")
+        )
         if prima.fragment and not dopo.fragment and stesso_documento:
             return urlunsplit(dopo._replace(fragment=prima.fragment))
         return url

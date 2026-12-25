@@ -187,22 +187,22 @@ def aggira_muro(url_finale: str, url_partenza: str) -> Optional[str]:
 # Pagine di consenso ai cookie
 # ---------------------------------------------------------------------------
 
-# Domini noti che servono una pagina di consenso/interstitial GDPR anziché la destinazione reale.
+# Domini che servono una pagina di consenso/interstitial GDPR anziché la destinazione reale, anche
+# nazionali (consent.google.it, consent.google.co.uk).
 # L'URL reale si trova nel parametro "continue=" della query string.
 # Esempio: consent.google.com/m?continue=https://maps.google.com/maps?q=...
-_CONSENT_DOMAINS = frozenset(
-    {
-        "consent.google.com",  # pagina consenso cookie Google (EU/GDPR)
-        "consent.youtube.com",  # stesso meccanismo, dominio separato per i link YouTube
-    }
-)
+_RE_CONSENSO = re.compile(r"consent\.(?:google|youtube)\.(?:com|[a-z]{2}|com?\.[a-z]{2})")
+
+
+def e_un_consenso(url: str) -> bool:
+    return bool(_RE_CONSENSO.fullmatch(urlsplit(url).netloc.lower()))
 
 
 def destinazione_consenso(url: str) -> str | None:
     """Restituisce l'URL reale dal parametro continue= di una pagina di consenso nota, o None."""
     try:
         parts = urlsplit(url)
-        if parts.netloc.lower() not in _CONSENT_DOMAINS:
+        if not e_un_consenso(url):
             return None
         for raw_param in parts.query.split("&"):
             param_key, _, param_val = raw_param.partition("=")

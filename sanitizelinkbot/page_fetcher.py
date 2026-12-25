@@ -206,9 +206,8 @@ class PageFetcher:
                 raw_cl = resp.headers.get("Content-Length")
                 raw_ct = resp.headers.get("Content-Type")
                 content_type = (raw_ct or "").split(";")[0].strip().lower()
-                final_url = str(
-                    resp.url
-                )  # URL finale dopo i redirect HTTP seguiti da aiohttp
+                # URL finale dopo i redirect HTTP; real_url conserva il "#..." di un Location
+                final_url = str(resp.real_url)
 
                 if not (200 <= resp.status < 300):
                     return PageSignals._no_content(
