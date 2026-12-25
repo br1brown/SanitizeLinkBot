@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from sanitizelinkbot.clearurls_loader import ClearUrlsLoader
-from sanitizelinkbot.link_rescue import aggira_muro, smonta_wrapper_codificato
+from sanitizelinkbot.link_rescue import aggira_muro, oltre_il_login_incollato, smonta_wrapper_codificato
 from sanitizelinkbot.utils import CUSTOM_PROVIDERS_PATH
 
 _SUBSTACK = (
@@ -81,8 +81,38 @@ class TestMuri:
         muro = "https://sito.it/login?next=https%3A%2F%2Fmalevolo.example%2Fx"
         assert aggira_muro(muro, "https://bit.ly/a") is None
 
-    def test_login_condiviso_apposta_non_toccato(self):
+    def test_non_vale_se_il_link_era_gia_un_login(self):
         assert aggira_muro("https://sito.it/login?next=/a", "https://sito.it/login?next=/a") is None
 
     def test_pagina_normale(self):
         assert aggira_muro("https://sito.it/articolo-login-facile", "https://bit.ly/a") is None
+
+
+_VIDEO = "https://www.tiktok.com/@tizio/video/7624311195482311958"
+
+
+@pytest.mark.parametrize("login, atteso", [
+    (f"https://www.tiktok.com/login?redirect_url={_VIDEO}?_r%3D1%26_t%3Dx&lang=en&enter_method=mandatory", f"{_VIDEO}?_r=1&_t=x"),
+    ("https://www.instagram.com/accounts/login/?next=%2Fp%2FAbC%2F", "https://www.instagram.com/p/AbC/"),
+    ("https://m.sito.it/login?next=https%3A%2F%2Fwww.sito.it%2Fa%3Fid%3D1", "https://www.sito.it/a?id=1"),
+])
+def test_login_incollato_porta_alla_pagina(login, atteso):
+    assert oltre_il_login_incollato(login) == atteso
+
+
+@pytest.mark.parametrize("url", [
+    "https://sito.it/login?next=https%3A%2F%2Fmalevolo.example%2Fx",
+    "https://sito.it/login?next=%2F%2Fmalevolo.example%2Fx",
+    "https://sito.it/login?next=%2F%5Cmalevolo.example%2Fx",
+    "https://sito.it/login?next=https%3A%2F%2Fsito.it%40malevolo.example%2Fx",
+    "https://sito.it/login?next=javascript%3Aalert(1)",
+    "https://sito.it/login?next=https%3A%2F%2F%5Bx%2Fa",
+    "https://sito.it/login?next=%2F",
+    "https://sito.it/login?next=%2Flogin%3Fnext%3D%2Fa",
+    "https://sito.it/login",
+    "https://sito.it/login?token=abc&next=%2Fa",
+    "https://github.com/login/oauth/authorize?client_id=1&redirect_uri=https%3A%2F%2Fgithub.com%2Fa",
+    "https://sito.it/articolo?next=%2Fa",
+])
+def test_login_incollato_lasciato_com_e(url):
+    assert oltre_il_login_incollato(url) == url

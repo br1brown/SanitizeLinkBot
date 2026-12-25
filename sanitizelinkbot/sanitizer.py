@@ -24,7 +24,14 @@ from .chat_prefs import SanitizerOpts
 from .clearurls_loader import ClearUrlsLoader
 from .debounce_loader import DebounceLoader
 from .http_session import HttpSession
-from .link_rescue import aggira_muro, destinazione_consenso, dominio_base, e_un_consenso
+from .link_rescue import (
+    aggira_muro,
+    destinazione_consenso,
+    dominio_base,
+    e_un_consenso,
+    e_un_muro,
+    oltre_il_login_incollato,
+)
 from .page_fetcher import PageFetcher
 from .page_signals import PageSignals
 from .query_tools import nomi_parametri, url_firmato
@@ -202,7 +209,7 @@ class Sanitizer:
         try:
             arrivo = await asyncio.wait_for(self._raggiungi(url, opts), self.conf.timeout_sec)
         except asyncio.TimeoutError:
-            arrivo = _Arrivo(self.cleaner.unwrap(url), None, provvisorio=True)
+            arrivo = _Arrivo(oltre_il_login_incollato(self.cleaner.unwrap(url)), None, provvisorio=True)
         try:
             pulito, titolo = await asyncio.wait_for(
                 self._pulisci(arrivo, opts), self.conf.timeout_sec
@@ -231,6 +238,7 @@ class Sanitizer:
 
     async def _raggiungi(self, url: str, opts: SanitizerOpts) -> _Arrivo:
         """Segue il link fino alla pagina vera, oltre consensi, login, captcha e AMP."""
+        url = oltre_il_login_incollato(self.cleaner.unwrap(url))
         segnali = await self.do_redirect(url, opts)
         if segnali:
             arrivo = _Arrivo(segnali.final_url, segnali, segnali.title)
@@ -364,6 +372,9 @@ class Sanitizer:
         Le prime due richiedono segnali FORTI (vedi PageSignals.equivalent_to): hanno tolto
         parametri di cui non conosciamo il ruolo.
         """
+        # Un login è uguale anche senza la pagina a cui riporta: il confronto non proverebbe nulla
+        if e_un_muro(pulito):
+            return [(pulito, True)]
         spinti = [self.cleaner.strip_ambiguous(pulito)]
         if self.conf.aggressive_query_strip and not self.cleaner.e_una_ricerca(pulito):
             spinti.insert(0, self.cleaner.strip_all_query(pulito))

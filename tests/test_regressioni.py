@@ -117,6 +117,8 @@ async def sito(conf):
             risposta = web.Response(text=f"<title>Lato {lato}</title>", content_type="text/html")
             risposta.set_cookie("lato", lato)
             return risposta
+        if percorso == "/login":  # uguale con o senza la pagina a cui riporta
+            return web.Response(text="<title>Accedi</title>", content_type="text/html")
         if percorso == "/porta":  # un sito che lascia entrare solo chi riporta il cookie del redirect
             if "entrato" in request.cookies:
                 return web.Response(text="<title>Dentro</title>", content_type="text/html")
@@ -172,6 +174,17 @@ async def test_cookie_non_nascondono_un_parametro(sito):
     url, titolo = await san.sanitize_url(f"{base}/ricorda?lato=b", opts=OPTS)
     assert (url, titolo) == (f"{base}/ricorda?lato=b", "Lato b")
     assert (await san.sanitize_url(f"{base}/ricorda", opts=OPTS))[1] == "Lato nessuno"
+
+
+async def test_login_incollato_apre_la_pagina_dietro(sito):
+    san, base, _ = sito
+    assert await san.sanitize_url(f"{base}/login?next=/pagina&lang=en", opts=OPTS) == (f"{base}/pagina", "Articolo vero")
+
+
+async def test_login_non_perde_la_destinazione(sito):
+    san, base, _ = sito
+    link = f"{base}/login?next=https://altro.example/a&lang=en"
+    assert (await san.sanitize_url(link + "&fbclid=1", opts=OPTS))[0] == link
 
 
 async def test_cookie_del_redirect_valgono_nella_visita_e_non_restano_in_comune(sito):

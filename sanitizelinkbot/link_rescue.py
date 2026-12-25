@@ -127,6 +127,10 @@ _PARAMETRI_RITORNO = (
     "goto",
     "url",
 )
+# Con uno di questi la pagina di login fa qualcosa di suo: saltarla romperebbe il link
+_PARAMETRI_ACCESSO = frozenset(
+    {"client_id", "response_type", "samlrequest", "state", "token", "code", "ticket", "otp", "invite", "key"}
+)
 _SECONDI_LIVELLI = frozenset({"co", "com", "org", "net", "gov", "edu", "ac"})
 
 
@@ -148,33 +152,54 @@ def e_un_muro(url: str) -> bool:
     return bool(_RE_PERCORSO_MURO.search(urlsplit(url).path))
 
 
-def aggira_muro(url_finale: str, url_partenza: str) -> Optional[str]:
-    """Destinazione vera se il redirect è finito su un muro, None se non è un muro.
-
-    Un link di login condiviso apposta non è un muro: vale solo se ci siamo arrivati per
-    redirect. La destinazione deve appartenere allo stesso sito del muro o a quello di
-    partenza (fa eccezione google.com/sorry, che protegge anche YouTube e altri), così un
-    parametro costruito ad arte non può sostituire il link con uno di un sito estraneo.
-    """
-    if not e_un_muro(url_finale) or e_un_muro(url_partenza):
-        return None
-
-    siti_ammessi = {dominio_base(url_finale), dominio_base(url_partenza)}
-    da_google = dominio_base(url_finale) == "google.com" and "/sorry" in url_finale
-    parametri = {k.lower(): v[0] for k, v in parse_qs(urlsplit(url_finale).query).items()}
+def _ritorno(muro: str, siti_ammessi: set[str] | None) -> Optional[str]:
+    """La pagina a cui il muro riporterebbe, se sta in uno dei siti ammessi (None = tutti)."""
+    parametri = {k.lower(): v[0] for k, v in parse_qs(urlsplit(muro).query).items()}
     for nome in _PARAMETRI_RITORNO:
         valore = parametri.get(nome)
         # I browser leggono "\\" come "/": un valore che la contiene è ambiguo, si scarta
         if not valore or "\\" in valore or not valore.startswith(("/", *_SCHEMI_WEB)):
             continue
-        candidato = urljoin(url_finale, valore)
+        candidato = urljoin(muro, valore)
         if e_un_muro(candidato):
             continue
-        if not (da_google or dominio_base(candidato) in siti_ammessi):
+        if siti_ammessi is not None and dominio_base(candidato) not in siti_ammessi:
             continue
         # Tornare alla sola home significa aver perso il contenuto: si tenta altro
         if urlsplit(candidato).path not in ("", "/") or urlsplit(candidato).query:
             return candidato
+    return None
+
+
+def oltre_il_login_incollato(url: str) -> str:
+    """Chi copia il link dalla pagina di login del sito voleva la pagina dietro: la restituisce se è
+    dello stesso sito. Un accesso con parametri propri (OAuth, inviti, codici) resta com'è."""
+    try:
+        if not e_un_muro(url):
+            return url
+        nomi = {k.lower() for k in parse_qs(urlsplit(url).query, keep_blank_values=True)}
+        if nomi & _PARAMETRI_ACCESSO or "oauth" in urlsplit(url).path.lower():
+            return url
+        return _ritorno(url, {dominio_base(url)}) or url
+    except ValueError:
+        return url
+
+
+def aggira_muro(url_finale: str, url_partenza: str) -> Optional[str]:
+    """Destinazione vera se il redirect è finito su un muro, None se non è un muro.
+
+    Vale solo se ci siamo arrivati per redirect (un login incollato passa da oltre_il_login_incollato).
+    La destinazione deve appartenere allo stesso sito del muro o a quello di partenza (fa eccezione google.com/sorry, che protegge anche YouTube e altri), così un
+    parametro costruito ad arte non può sostituire il link con uno di un sito estraneo.
+    """
+    if not e_un_muro(url_finale) or e_un_muro(url_partenza):
+        return None
+
+    da_google = dominio_base(url_finale) == "google.com" and "/sorry" in url_finale
+    siti = None if da_google else {dominio_base(url_finale), dominio_base(url_partenza)}
+    destinazione = _ritorno(url_finale, siti)
+    if destinazione:
+        return destinazione
 
     # Nessun parametro utile: il link di partenza vale più della pagina di login del suo
     # stesso sito. Uno shortener che porta altrove, invece, puntava davvero a quel login.

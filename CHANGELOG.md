@@ -18,6 +18,7 @@ Correzioni nate provando il bot su internet e contro un server ostile. Ogni caso
 - Canonical con l'ID nella query (`/scheda?id=77`) scambiato per quello senza.
 - Il `#...` si perdeva nel passaggio a https, a "www." o in un redirect.
 - In modalità inline gli `&` diventavano `&amp;`.
+- Un link copiato dalla pagina di login (`tiktok.com/login?redirect_url=...`) perdeva la destinazione: ora diventa il link della pagina dietro, se è dello stesso sito.
 
 ### Robustezza
 
