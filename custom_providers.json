@@ -10,6 +10,14 @@
         "sclient",
         "oe",
         "kgmid"
+      ],
+      "keep": [
+        "cid",
+        "ludocid"
+      ],
+      "redirections": [
+        "^https?:\\/\\/(?:www\\.)?google(?:\\.[a-z]{2,}){1,}\\/imgres\\?(?:.*?&)?imgrefurl=(https?[^&]+)",
+        "^https?:\\/\\/(?:www\\.)?google(?:\\.[a-z]{2,}){1,}\\/url\\?(?:.*?&)?(?:url|q)=(https?[^&]+)"
       ]
     },
     "youtube": {
@@ -17,7 +25,20 @@
       "rules": [
         "is",
         "ab_channel",
-        "feature"
+        "feature",
+        "si",
+        "pp",
+        "embeds_referring_.*",
+        "source_ve_path",
+        "cbrd",
+        "ucbcb",
+        "app",
+        "persist_app",
+        "noapp",
+        "themeRefresh"
+      ],
+      "redirections": [
+        "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?youtube\\.com\\/(?:redirect|attribution_link)\\?(?:.*?&)?q=(https?[^&]+)"
       ]
     },
     "instagram": {
@@ -27,18 +48,18 @@
         "igsh",
         "igshid",
         "igsi"
-      ]
-    },
-    "facebook-messenger": {
-      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(facebook\\.com|fb\\.com|messenger\\.com|m\\.me)",
-      "rules": [
-        "mibextid"
+      ],
+      "redirections": [
+        "^https?:\\/\\/l\\.instagram\\.com\\/\\?(?:.*?&)?u=(https?[^&]+)"
       ]
     },
     "threads": {
       "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(threads\\.net|threads\\.com)",
       "rules": [
         "xmt"
+      ],
+      "redirections": [
+        "^https?:\\/\\/l\\.threads\\.(?:net|com)\\/\\?(?:.*?&)?u=(https?[^&]+)"
       ]
     },
     "alibaba": {
@@ -51,27 +72,564 @@
       "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?tiktok\\.com",
       "rules": [
         "sender_device",
-        "is_from_webapp"
+        "is_from_webapp",
+        "_r",
+        "_t",
+        "_d",
+        "_svg",
+        "checksum",
+        "sec_uid",
+        "sec_user_id",
+        "share_.*",
+        "sharer_language",
+        "source",
+        "social_share_type",
+        "tt_from",
+        "u_code",
+        "ug_btm",
+        "ug_source",
+        "user_id",
+        "timestamp",
+        "is_copy_url",
+        "enter_method",
+        "enter_from",
+        "web_id",
+        "refer",
+        "referer_.*",
+        "link_reflow_popup_iteration_sharer"
+      ],
+      "redirections": [
+        "^https?:\\/\\/(?:www\\.)?tiktok\\.com\\/link\\/v2\\?(?:.*?&)?target=(https?[^&]+)"
       ]
     },
     "pinterest": {
       "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(pinterest(?:\\.[a-z]{2,}){1,}|pin\\.it)",
       "rules": [
         "pin_.*",
-        "source_pin_id"
+        "source_pin_id",
+        "nic_v\\d.*"
+      ],
+      "rawRules": [
+        "(?<=\\d)\\/sent(?=\\/|\\?|$)"
+      ],
+      "redirections": [
+        "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?pinterest(?:\\.[a-z]{2,}){1,}\\/offsite\\/?\\?(?:.*?&)?url=(https?[^&]+)"
       ]
     },
     "snapchat": {
       "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?snapchat\\.com",
       "rules": [
-        "snapid"
+        "snapid",
+        "share_id"
       ]
     },
     "linkedin": {
       "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?linkedin\\.com",
       "rules": [
-        "lipi"
+        "lipi",
+        "rcm",
+        "trk",
+        "trkInfo",
+        "trackingId",
+        "refId",
+        "midToken",
+        "midSig",
+        "trkEmail",
+        "otpToken",
+        "lgCta",
+        "lgTemp",
+        "originalSubdomain",
+        "original_referer",
+        "mcid",
+        "src",
+        "veh",
+        "trk.*"
       ]
+    },
+    "google-maps": {
+      "urlPattern": "^https?:\\/\\/(?:(?:www\\.)?google(?:\\.[a-z]{2,}){1,}\\/maps|maps\\.google(?:\\.[a-z]{2,}){1,})",
+      "rules": [
+        "entry",
+        "shh",
+        "lucs",
+        "g_ep",
+        "g_st",
+        "skid",
+        "coh",
+        "ucbcb"
+      ]
+    },
+    "google-play": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:play\\.google\\.com/store)",
+      "rules": [
+        "referrer",
+        "pcampaignid"
+      ]
+    },
+    "instagram-contenuti": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:instagram\\.com/)(?:[\\w.]+\\/)?(?:p|reel|reels|tv)\\/[\\w-]+",
+      "rules": [
+        ".+"
+      ]
+    },
+    "threads-post": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:threads\\.net/|threads\\.com/)@[\\w.]+\\/post\\/",
+      "rules": [
+        ".+"
+      ]
+    },
+    "x-twitter": {
+      "urlPattern": "^https?:\\/\\/(?:www\\.|mobile\\.|m\\.)?(?:x\\.com/|twitter\\.com/)",
+      "rules": [
+        "s",
+        "t",
+        "cn",
+        "cxt",
+        "ref_src",
+        "ref_url",
+        "refsrc",
+        "src",
+        "twclid",
+        "mx"
+      ]
+    },
+    "whatsapp-uscita": {
+      "urlPattern": "^https?:\\/\\/l\\.wl\\.co\\/",
+      "redirections": [
+        "^https?:\\/\\/l\\.wl\\.co\\/l\\/?\\?(?:.*?&)?u=(https?[^&]+)"
+      ],
+      "rules": []
+    },
+    "tiktok-contenuti": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:tiktok\\.com/)@[^\\/?#]*\\/(?:video|photo)\\/",
+      "rules": [
+        ".+"
+      ]
+    },
+    "linkedin-contenuti": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:linkedin\\.com/)(?:posts|pulse|feed\\/update)\\/",
+      "rules": [
+        "(?!(?:commentUrn|replyUrn|dashCommentUrn)$).+"
+      ]
+    },
+    "spotify": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:open\\.spotify\\.com/)",
+      "rules": [
+        "si",
+        "context",
+        "nd",
+        "dl_branch",
+        "dlsi",
+        "_branch.*",
+        "go",
+        "sp_cid",
+        "sp_ac",
+        "sp_gaid",
+        "sp_aid",
+        "product",
+        "fallback",
+        "feature",
+        "referral",
+        "pi",
+        "flow_ctx",
+        "utm_.*",
+        "\\$.*"
+      ],
+      "rawRules": [
+        "(?<=spotify\\.com)\\/intl-[a-z-]+(?=\\/)"
+      ],
+      "exceptions": [
+        "spotify\\.com\\/embed"
+      ]
+    },
+    "soundcloud": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:soundcloud\\.com/)",
+      "rules": [
+        "si",
+        "in_system_playlist",
+        "ref",
+        "p",
+        "c"
+      ]
+    },
+    "apple-music": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:music\\.apple\\.com/|podcasts\\.apple\\.com/|apps\\.apple\\.com/|books\\.apple\\.com/|itunes\\.apple\\.com/)",
+      "rules": [
+        "itsct",
+        "itscg",
+        "ls",
+        "app",
+        "at",
+        "ct",
+        "pt",
+        "mt",
+        "uo",
+        "ign-.*"
+      ],
+      "keep": [
+        "i"
+      ]
+    },
+    "deezer-tidal": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:deezer\\.com/|tidal\\.com/)",
+      "rules": [
+        "host",
+        "origin",
+        "deferredFl",
+        "universal_link",
+        "u",
+        "referrer"
+      ]
+    },
+    "reddit-contenuti": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:reddit\\.com/)[^?#]*\\/comments\\/",
+      "rules": [
+        "(?!(?:context|sort|depth|limit)$).+"
+      ]
+    },
+    "amazon-prodotto": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?amazon(?:\\.[a-z]{2,}){1,}\\/(?:[^?#]*\\/)?(?:dp|gp\\/product|gp\\/aw\\/d)\\/[a-z0-9]{10}",
+      "rules": [
+        "(?!(?:m|smid)$).+"
+      ],
+      "rawRules": [
+        "\\/ref=[^\\/?#]*"
+      ]
+    },
+    "amazon": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?amazon(?:\\.[a-z]{2,}){1,}\\/",
+      "rules": [
+        "pd_rd_.*",
+        "pf_rd_.*",
+        "content-id",
+        "dib",
+        "dib_tag",
+        "crid",
+        "sprefix",
+        "qid",
+        "sr",
+        "ref_",
+        "tag",
+        "linkCode",
+        "linkId",
+        "ascsubtag",
+        "creativeASIN",
+        "social_share",
+        "_encoding"
+      ],
+      "exceptions": [
+        "\\/(?:ap|gp\\/(?:cart|buy))\\/"
+      ]
+    },
+    "ebay-oggetto": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?ebay(?:\\.[a-z]{2,}){1,}\\/itm\\/",
+      "rules": [
+        "(?!(?:var)$).+"
+      ]
+    },
+    "aliexpress-oggetto": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?aliexpress(?:\\.[a-z]{2,}){1,}\\/(?:item|i)\\/",
+      "rules": [
+        "(?!(?:sku_id)$).+"
+      ]
+    },
+    "etsy-oggetto": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:etsy\\.com/)(?:[a-z-]+\\/)?listing\\/",
+      "rules": [
+        "(?!(?:variation\\d+)$).+"
+      ]
+    },
+    "vinted-subito": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:vinted(?:\\.[a-z]{2,}){1,}\\/items\\/|subito\\.it\\/.+\\.htm)",
+      "rules": [
+        ".+"
+      ]
+    },
+    "temu": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:temu\\.com/)",
+      "rules": [
+        "_x_.*",
+        "refer_.*",
+        "_oak_.*",
+        "_p_.*",
+        "sticky_type",
+        "share_.*",
+        "top_gallery_url",
+        "spec_gallery_id"
+      ]
+    },
+    "shein": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:shein\\.com/)",
+      "rules": [
+        "url_from",
+        "src_.*",
+        "share_.*",
+        "ici",
+        "localcountry",
+        "mallCode",
+        "pageListType",
+        "imgRatio"
+      ]
+    },
+    "booking": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:booking\\.com/)",
+      "rules": [
+        "aid",
+        "label",
+        "sid",
+        "srpvid",
+        "srepoch",
+        "ucfs",
+        "hpos",
+        "hapos",
+        "sr_order",
+        "matching_block_id",
+        "highlighted_blocks",
+        "all_sr_blocks",
+        "sr_pri_blocks",
+        "from",
+        "activeTab",
+        "dist",
+        "sb_price_type",
+        "auth_success",
+        "keep_landing"
+      ],
+      "exceptions": [
+        "booking\\.com\\/searchresults"
+      ]
+    },
+    "airbnb": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:airbnb\\.it/|airbnb\\.com/)",
+      "rules": [
+        "source_impression_id",
+        "previous_page_section_name",
+        "federated_search_id",
+        "unique_share_id",
+        "viralityEntryPoint",
+        "category_tag",
+        "photo_id",
+        "search_mode",
+        "search_type"
+      ]
+    },
+    "twitch": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:twitch\\.tv/)",
+      "rules": [
+        "tt_.*",
+        "featured",
+        "sr"
+      ],
+      "keep": [
+        "t"
+      ]
+    },
+    "imdb": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:imdb\\.com/)",
+      "rules": [
+        "ref_",
+        "rf",
+        "pf_rd_.*"
+      ]
+    },
+    "substack": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:substack\\.com/)",
+      "rules": [
+        "r",
+        "isFreemail",
+        "post_id",
+        "publication_id",
+        "triedRedirect",
+        "triedSigningIn",
+        "showWelcomeOnShare",
+        "email_.*"
+      ],
+      "exceptions": [
+        "\\/(?:sign-in|account|subscribe)"
+      ]
+    },
+    "medium": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:medium\\.com/)",
+      "rules": [
+        "source",
+        "gi"
+      ],
+      "keep": [
+        "sk"
+      ],
+      "redirections": [
+        "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?medium\\.com\\/r\\/?\\?(?:.*?&)?url=(https?[^&]+)"
+      ]
+    },
+    "wikipedia": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:wikipedia\\.org/|wikimedia\\.org/|wiktionary\\.org/)",
+      "rules": [
+        "wprov"
+      ]
+    },
+    "steam": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:steampowered\\.com/|steamcommunity\\.com/)",
+      "rules": [
+        "snr",
+        "curator_clanid"
+      ],
+      "redirections": [
+        "^https?:\\/\\/steamcommunity\\.com\\/linkfilter\\/?\\?(?:.*?&)?(?:url|u)=(https?[^&]+)"
+      ]
+    },
+    "microsoft-bing": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:bing\\.com/)",
+      "rules": [
+        "cvid",
+        "form",
+        "sk",
+        "sp",
+        "ghc",
+        "lq",
+        "pq",
+        "sc",
+        "qs",
+        "ghsh",
+        "ghacc",
+        "ghpl",
+        "FPIG",
+        "aqs",
+        "toWww",
+        "redig",
+        "mkt",
+        "PC"
+      ],
+      "exceptions": [
+        "bing\\.com\\/(?:ck|aclick)"
+      ]
+    },
+    "duckduckgo": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:duckduckgo\\.com/)",
+      "rules": [
+        "t",
+        "atb",
+        "ia_src"
+      ]
+    },
+    "repo-git": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:github\\.com/|gitlab\\.com/|gitea\\.com/|codeberg\\.org/)",
+      "keep": [
+        "ref"
+      ],
+      "rules": []
+    },
+    "telegram": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:t\\.me/)",
+      "keep": [
+        "start",
+        "startapp",
+        "startgroup",
+        "comment",
+        "thread",
+        "single"
+      ],
+      "redirections": [
+        "^https?:\\/\\/t\\.me\\/iv\\?(?:.*?&)?url=(https?[^&]+)"
+      ],
+      "rules": []
+    },
+    "teams-safelinks": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:statics\\.teams\\.cdn\\.office\\.net/)",
+      "redirections": [
+        "^[^?]+\\?(?:.*?&)?url=(https?[^&]+)"
+      ],
+      "rules": []
+    },
+    "slack-redir": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:slack-redir\\.net/)",
+      "redirections": [
+        "^[^?]+\\?(?:.*?&)?url=(https?[^&]+)"
+      ],
+      "rules": []
+    },
+    "vk-uscita": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:vk\\.com/away\\.php|away\\.vk\\.com/away\\.php)",
+      "redirections": [
+        "^[^?]+\\?(?:.*?&)?to=(https?[^&]+)"
+      ],
+      "rules": []
+    },
+    "google-lite": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:googleweblight\\.com/)",
+      "redirections": [
+        "^[^?]+\\?(?:.*?&)?(?:lite_url|u)=(https?[^&]+)"
+      ],
+      "rules": []
+    },
+    "twitter-uscita": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:twitter\\.com/i/redirect|x\\.com/i/redirect)",
+      "redirections": [
+        "^[^?]+\\?(?:.*?&)?url=(https?[^&]+)"
+      ],
+      "rules": []
+    },
+    "outlook-safelinks": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?safelinks\\.protection\\.outlook\\.com\\/",
+      "redirections": [
+        "^[^?]+\\?(?:.*?&)?url=(https?[^&]+)"
+      ],
+      "rules": []
+    },
+    "facebook-messenger": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(facebook\\.com|fb\\.com|messenger\\.com|m\\.me)",
+      "rules": [
+        "mibextid",
+        "rdid",
+        "share_url",
+        "sfnsn",
+        "_rdr",
+        "_rdc",
+        "ref",
+        "refsrc",
+        "_ft_",
+        "__tn__",
+        "__cft__.*",
+        "__xts__.*",
+        "paipv",
+        "eav",
+        "wtsid"
+      ],
+      "keep": [
+        "comment_id",
+        "reply_comment_id",
+        "u"
+      ],
+      "redirections": [
+        "^https?:\\/\\/(?:lm?\\.|www\\.)?(?:facebook|messenger)\\.com\\/(?:l\\.php|flx\\/warn\\/?)\\?(?:.*?&)?u=(https?[^&]+)"
+      ]
+    },
+    "pinterest-pin": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?pinterest(?:\\.[a-z]{2,}){1,}\\/pin\\/",
+      "rules": [
+        ".+"
+      ]
+    },
+    "reddit": {
+      "urlPattern": "^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(?:reddit\\.com/)",
+      "rules": [
+        "rdt",
+        "share_id",
+        "ref",
+        "ref_source",
+        "cId",
+        "iId",
+        "st",
+        "sh",
+        "chainedPosts",
+        "embed_host_url"
+      ]
+    },
+    "sessione-nel-percorso": {
+      "urlPattern": ".*",
+      "rawRules": [
+        ";jsessionid=[^?#\\/;]*",
+        ";phpsessid=[^?#\\/;]*"
+      ],
+      "rules": []
     }
   }
 }

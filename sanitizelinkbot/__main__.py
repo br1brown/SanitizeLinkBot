@@ -109,6 +109,9 @@ async def main() -> None:
         conf=CONFIG,
         clearurls=_clearurls_loader,
         debounce=_debounce_loader,
+        ambiguous_keys=KEYS.get("AMBIGUOUS_KEYS", []),
+        ambiguous_ends_with=KEYS.get("AMBIGUOUS_ENDS_WITH", []),
+        content_keys=KEYS.get("CONTENT_KEYS", []),
     )
     handlers = TelegramHandlers(sanitizer)
 

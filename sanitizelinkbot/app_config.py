@@ -64,6 +64,7 @@ class AppConfig:
         # copre i tracker nuovi/sconosciuti (non ancora in keys.json/ClearURLs) senza bisogno
         # di aggiungerli uno per uno appena vengono scoperti.
     )
+    cache_ttl_sec: int = 24 * 3600  # validità di un risultato in cache
 
     @classmethod
     def load(cls) -> "AppConfig":
@@ -71,7 +72,7 @@ class AppConfig:
         logger.debug("Caricamento della configurazione dalle variabili d'ambiente")
         conf = cls(
             max_concurrency=_get_int("BATCH_MAX_CONCURRENCY", 6),
-            cache_max_size=_get_int("CACHE_MAX_SIZE", 100),
+            cache_max_size=_get_int("CACHE_MAX_SIZE", 1000),
             connections_per_host=_get_int("HTTP_CONNECTIONS_PER_HOST", 10),
             max_redirects=_get_int("HTTP_MAX_REDIRECTS", 30),
             timeout_sec=_get_int("HTTP_TIMEOUT_SEC", 30),
@@ -82,6 +83,7 @@ class AppConfig:
             scanmalware_api_key=os.getenv("SCANMALWARE_API_KEY") or None,
             log_level=_normalize_log_level(os.getenv("LOG_LEVEL", "INFO")),
             aggressive_query_strip=_get_bool("HTTP_AGGRESSIVE_QUERY_STRIP", True),
+            cache_ttl_sec=_get_int("CACHE_TTL_SEC", 24 * 3600),
         )
         logger.info("Configurazione dell'applicazione caricata da ENV")
         logger.debug("Dettagli configurazione %s", conf)
@@ -94,5 +96,6 @@ class AppConfig:
             f"timeout_sec={self.timeout_sec}, ttl_dns_cache={self.ttl_dns_cache}, "
             f"valida_link_post_pulizia={self.valida_link_post_pulizia}, max_unwrap_hops={self.max_unwrap_hops}, "
             f"max_consent_hops={self.max_consent_hops}, scanmalware_api_key={'***' if self.scanmalware_api_key else None}, "
-            f"log_level={self.log_level}, aggressive_query_strip={self.aggressive_query_strip})"
+            f"log_level={self.log_level}, aggressive_query_strip={self.aggressive_query_strip}, "
+            f"cache_ttl_sec={self.cache_ttl_sec})"
         )
