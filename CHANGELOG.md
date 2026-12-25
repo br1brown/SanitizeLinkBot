@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-25
+
+Correzioni nate provando il bot su internet e contro un server ostile. Ogni caso ha il suo test in `tests/test_regressioni.py`.
+
+### Sicurezza
+
+- Il bot non apre più localhost, reti private e metadata cloud, nemmeno tramite redirect o nomi che puntano a IP interni: prima chiunque poteva leggere il titolo di quelle pagine. Per riattivarlo in casa: `HTTP_CONSENTI_RETE_PRIVATA=true`. Serve aiohttp 3.12 o successivo.
+- Un `meta refresh` costruito ad arte bloccava ancora il bot per parecchi secondi.
+- I cookie valgono solo dentro una singola visita: non passano più da un link, o da un utente, all'altro.
+
+### Link che si rompevano
+
+- Le ricerche perdevano la scheda o la pagina (`udm`, `tbs` su Google, `first` su Bing); quelle di DuckDuckGo perdevano la ricerca intera.
+- Google Maps, Traduttore, News e ricerca nei canali YouTube finivano sulla pagina del consenso ai cookie.
+- `wa.me/<numero>?text=...` perdeva il numero.
+- Canonical con l'ID nella query (`/scheda?id=77`) scambiato per quello senza.
+- Il `#...` si perdeva nel passaggio a https, a "www." o in un redirect.
+- In modalità inline gli `&` diventavano `&amp;`.
+
+### Robustezza
+
+- Un messaggio pieno di link lenti occupa al massimo metà dei posti: le altre chat non aspettano. Ogni link ha anche un tempo massimo complessivo.
+- Se il sito risponde 429 o 5xx durante la verifica, i tracker certi si tolgono lo stesso e il risultato non va in cache.
+
 ## 2026-12-24
 
 ### Link che prima si rompevano
