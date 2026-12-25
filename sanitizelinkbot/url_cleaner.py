@@ -12,7 +12,11 @@ from collections.abc import Callable, Iterable
 from .clearurls_loader import ClearUrlsLoader
 from .debounce_loader import DebounceLoader
 from .link_rescue import smonta_wrapper_codificato
-from .query_tools import filtra_coppie, filtra_query, nome_parametro
+from .query_tools import filtra_coppie, filtra_query, nome_parametro, nomi_parametri
+
+_PARAMETRI_RICERCA = frozenset(
+    {"q", "query", "search", "search_query", "keyword", "keywords", "k", "s"}
+)
 
 
 class UrlCleaner:
@@ -200,6 +204,12 @@ class UrlCleaner:
         return filtra_query(
             url, lambda k: self._e_ambigua(k) and not self._e_contenuto(k, providers)
         )
+
+    @staticmethod
+    def e_una_ricerca(url: str) -> bool:
+        """True se la query contiene una ricerca. Il titolo ("gatti - Cerca") resta uguale anche
+        togliendo filtri, scheda e pagina: lì non prova che un parametro sconosciuto sia inutile."""
+        return any(nome.lower() in _PARAMETRI_RICERCA for nome in nomi_parametri(url))
 
     def strip_all_query(self, url: str) -> str:
         """Toglie ogni parametro non riconosciuto come contenuto, qualunque sia il suo nome.

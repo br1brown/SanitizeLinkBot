@@ -317,14 +317,14 @@ class Sanitizer:
         """Versioni da provare, dalla più alla meno spinta, con "basta il path uguale?".
 
           1. via tutto ciò che non è contenuto, anche tracker mai visti prima (è la classe
-             di bug di "stkn" su Instagram, spuntato prima di finire in lista);
+             di bug di "stkn" su Instagram, spuntato prima di finire in lista). Non nelle ricerche;
           2. via i soli parametri ambigui ("cid", "*_id"...);
           3. via i soli tracker certi.
         Le prime due richiedono segnali FORTI (vedi PageSignals.equivalent_to): hanno tolto
         parametri di cui non conosciamo il ruolo.
         """
         spinti = [self.cleaner.strip_ambiguous(pulito)]
-        if self.conf.aggressive_query_strip:
+        if self.conf.aggressive_query_strip and not self.cleaner.e_una_ricerca(pulito):
             spinti.insert(0, self.cleaner.strip_all_query(pulito))
         unici = [url for url in dict.fromkeys(spinti) if url != pulito]
         return [(url, False) for url in unici] + [(pulito, True)]
