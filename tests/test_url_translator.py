@@ -192,3 +192,35 @@ class TestUrlTranslator:
         assert "Fandom" in services
         for service, frontend, url in frontends:
             assert service and frontend and url
+
+
+@pytest.mark.parametrize(
+    "url, atteso",
+    [
+        ("https://www.youtube.com/live/abc?t=5", "https://inv.nadeko.net/watch?v=abc&t=5"),
+        ("https://www.youtube-nocookie.com/embed/abc", "https://inv.nadeko.net/watch?v=abc"),
+        ("https://x.com/i/web/status/20", "https://xcancel.com/i/status/20"),
+        ("https://x.com/search?q=gatti&src=a", "https://xcancel.com/search?q=gatti"),
+        ("https://x.com/hashtag/gatti", "https://xcancel.com/search?q=%23gatti"),
+        ("https://x.com/i/spaces/1abc", "https://x.com/i/spaces/1abc"),
+        ("https://x.com/settings/profile", "https://x.com/settings/profile"),
+        ("https://www.google.it/search?q=gatti", "https://duckduckgo.com/?q=gatti"),
+        (
+            "https://www.google.com/search?q=gatti&udm=2",
+            "https://duckduckgo.com/?q=gatti&iax=images&ia=images",
+        ),
+        (
+            "https://www.google.com/maps/place/Colosseo+Roma/@41.89,12.49,17z/data=!4m",
+            "https://www.openstreetmap.org/search?query=Colosseo+Roma#map=17/41.89/12.49",
+        ),
+        (
+            "https://www.google.it/maps/@41.89,12.49,350m/data=!3m1",
+            "https://www.openstreetmap.org/#map=17/41.89/12.49",
+        ),
+        # nessun equivalente: il link resta quello originale invece di perdere la destinazione
+        ("https://maps.google.com/?cid=1028", "https://maps.google.com/?cid=1028"),
+        ("https://www.google.com/maps/dir/Roma/Milano", "https://www.google.com/maps/dir/Roma/Milano"),
+    ],
+)
+def test_casi_aggiuntivi(translator, url, atteso):
+    assert translator.translate(url) == atteso
