@@ -65,6 +65,7 @@ class AppConfig:
         # di aggiungerli uno per uno appena vengono scoperti.
     )
     cache_ttl_sec: int = 24 * 3600  # validità di un risultato in cache
+    consenti_rete_privata: bool = False  # se True apre anche localhost e reti private
 
     @classmethod
     def load(cls) -> "AppConfig":
@@ -84,6 +85,7 @@ class AppConfig:
             log_level=_normalize_log_level(os.getenv("LOG_LEVEL", "INFO")),
             aggressive_query_strip=_get_bool("HTTP_AGGRESSIVE_QUERY_STRIP", True),
             cache_ttl_sec=_get_int("CACHE_TTL_SEC", 24 * 3600),
+            consenti_rete_privata=_get_bool("HTTP_CONSENTI_RETE_PRIVATA", False),
         )
         logger.info("Configurazione dell'applicazione caricata da ENV")
         logger.debug("Dettagli configurazione %s", conf)
@@ -97,5 +99,5 @@ class AppConfig:
             f"valida_link_post_pulizia={self.valida_link_post_pulizia}, max_unwrap_hops={self.max_unwrap_hops}, "
             f"max_consent_hops={self.max_consent_hops}, scanmalware_api_key={'***' if self.scanmalware_api_key else None}, "
             f"log_level={self.log_level}, aggressive_query_strip={self.aggressive_query_strip}, "
-            f"cache_ttl_sec={self.cache_ttl_sec})"
+            f"cache_ttl_sec={self.cache_ttl_sec}, consenti_rete_privata={self.consenti_rete_privata})"
         )

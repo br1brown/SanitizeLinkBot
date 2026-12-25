@@ -209,6 +209,7 @@ Regole per singolo sito, nello stesso formato di ClearURLs (`urlPattern`, `rules
 | BATCH_MAX_CONCURRENCY         | 6       | Link processati in parallelo |
 | CACHE_MAX_SIZE                | 1000    | Dimensione cache             |
 | CACHE_TTL_SEC                 | 86400   | Validità di un risultato in cache (secondi) |
+| HTTP_CONSENTI_RETE_PRIVATA    | false   | Apre anche i link verso localhost e reti private. Da lasciare spento: chiunque scriva al bot leggerebbe i titoli delle tue pagine interne |
 | HTTP_MAX_REDIRECTS            | 30      | Limite redirect              |
 | HTTP_TIMEOUT_SEC              | 30      | Timeout richieste            |
 | HTTP_CONNECTIONS_PER_HOST     | 10      | Connessioni simultanee       |

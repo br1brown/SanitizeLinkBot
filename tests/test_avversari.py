@@ -174,6 +174,7 @@ async def sito(conf):
 
     conf.valida_link_post_pulizia = True
     conf.timeout_sec = 5
+    conf.consenti_rete_privata = True
     san = Sanitizer(
         exact_keys={"fbclid"}, prefix_keys=("utm_",), ends_with=(), frag_keys=(),
         content_keys=("id",), conf=conf,

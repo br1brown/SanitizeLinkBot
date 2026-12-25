@@ -2,7 +2,9 @@ from __future__ import annotations
 
 # http_session.py — sessione HTTP condivisa da tutto il bot: TLS, DNS, limiti e timeout.
 
+import ipaddress
 import os
+import socket
 import ssl
 
 import aiohttp
@@ -10,6 +12,28 @@ import certifi
 
 from .app_config import AppConfig
 from .utils import logger
+
+
+def e_pubblico(indirizzo: str) -> bool:
+    """False per loopback, reti private, link-local e metadata cloud, anche dentro un IPv6."""
+    ip = ipaddress.ip_address(indirizzo.partition("%")[0])
+    if ip.version == 6:
+        # IPv4 trasportato: ::ffff:a.b.c.d, 6to4 (2002::/16), NAT64 (64:ff9b::/96)
+        interno = ip.ipv4_mapped or ip.sixtofour
+        if interno is None and ip in ipaddress.ip_network("64:ff9b::/96"):
+            interno = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        ip = interno or ip
+    return ip.is_global and not ip.is_multicast
+
+
+def _socket_solo_pubblico(addr_info: tuple) -> socket.socket:
+    """Il link arriva da chiunque: senza questo controllo il bot aprirebbe il router o i servizi
+    del server e ne mostrerebbe il titolo. Qui passa l'IP di ogni connessione, già risolto:
+    vale per redirect, nomi che puntano a IP privati e DNS che cambia risposta."""
+    famiglia, tipo, protocollo, _, destinazione = addr_info
+    if not e_pubblico(destinazione[0]):
+        raise OSError("indirizzo non pubblico")
+    return socket.socket(famiglia, tipo, protocollo)
 
 
 def _build_dns_resolver() -> "aiohttp.abc.AbstractResolver | None":
@@ -58,6 +82,9 @@ class HttpSession:
                 ssl=self._ssl_ctx,
                 ttl_dns_cache=self._conf.ttl_dns_cache,
                 resolver=_build_dns_resolver(),
+                socket_factory=(
+                    None if self._conf.consenti_rete_privata else _socket_solo_pubblico
+                ),
             )
             self._session = aiohttp.ClientSession(
                 timeout=aiohttp.ClientTimeout(
