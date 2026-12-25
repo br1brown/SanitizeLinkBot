@@ -10,7 +10,6 @@ from contextvars import ContextVar
 
 import aiohttp
 import certifi
-from aiohttp.abc import AbstractCookieJar
 from yarl import URL
 
 from .app_config import AppConfig
@@ -25,9 +24,10 @@ def nuova_visita() -> None:
     _cookie_visita.set(aiohttp.CookieJar())
 
 
-class _CookiePerVisita(AbstractCookieJar):
+class _CookiePerVisita(aiohttp.CookieJar):
     """I cookie valgono solo dentro una visita (i suoi redirect). Condivisi, la pagina ricorderebbe
-    una scelta tolta dal link, e quella di un utente arriverebbe a un altro."""
+    una scelta tolta dal link, e quella di un utente arriverebbe a un altro.
+    Deriva dalla classe completa: aiohttp 3.14 ha aggiunto membri obbligatori a quella astratta."""
 
     def _jar(self) -> aiohttp.CookieJar:
         if _cookie_visita.get(None) is None:
@@ -39,10 +39,6 @@ class _CookiePerVisita(AbstractCookieJar):
 
     def __len__(self) -> int:
         return len(self._jar())
-
-    @property
-    def quote_cookie(self) -> bool:
-        return True
 
     def clear(self, predicate=None) -> None:
         self._jar().clear(predicate)

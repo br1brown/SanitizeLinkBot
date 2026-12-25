@@ -354,5 +354,5 @@ class PageFetcher:
             if isinstance(exc, aiohttp.ClientError):
                 logger.debug("Errore nel fetch dei segnali: %s", type(exc).__name__)  # solo il tipo: il messaggio può contenere l'URL
             else:
-                logger.debug("Errore imprevisto nel fetch dei segnali: %s", exc)  # bug di programmazione, nessun URL nel messaggio
+                logger.warning("Errore imprevisto nel fetch dei segnali: %s", exc)  # bug di programmazione, nessun URL nel messaggio
             return None  # il chiamante usa il fallback
