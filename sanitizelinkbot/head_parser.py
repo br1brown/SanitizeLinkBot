@@ -26,15 +26,17 @@ _RE_ATTRIBUTO = re.compile(
     r"""(?<![\w:.-])([a-zA-Z][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"""
 )
 _RE_AMP = re.compile(r"(?:^|\s)(?:amp|⚡)(?=[\s=>/])", re.IGNORECASE)
-_RE_REFRESH = re.compile(r"^\s*(\d+)(?:\.\d*)?\s*[;,]\s*(?:url\s*=)?\s*(.+?)\s*$", re.IGNORECASE | re.DOTALL)
+# Niente "(.+?)\s*$": su un content pieno di spazi sarebbe quadratica. Gli spazi li toglie strip()
+_RE_REFRESH = re.compile(r"^\s*(\d{1,9})(?:\.\d*)?\s*[;,]\s*(?:url\s*=\s*)?(?!url\s*=)(\S.*)$", re.IGNORECASE | re.DOTALL)
 
 # Redirect JavaScript scritti come stringa letterale: location = "...", location.href = "...",
 # location.replace("...") e location.assign("..."), anche con window./document./top. davanti e
-# con le barre protette ("https:\/\/"). Non coperti: gli URL composti a runtime.
+# con le barre protette ("https:\/\/"). Esclusi gli URL composti a runtime
+# ("https://..." + location.search): la sola parte scritta perderebbe il resto.
 _RE_JS_REDIRECT = re.compile(
     r"""(?<![\w.$])(?:(?:window|document|top|self|parent)\.)*location"""
     r"""(?:(?:\.href)?\s*=\s*|\.(?:replace|assign)\(\s*)"""
-    r"""(["'])(https?:(?:\\?/){2}[^"'\s]+)\1""",
+    r"""(["'])(https?:(?:\\?/){2}[^"'\s]+)\1(?!\s*\+)""",
     re.IGNORECASE,
 )
 
@@ -131,7 +133,7 @@ def _meta_refresh(tag: list[tuple[str, dict[str, str]]], url: str) -> Optional[s
         trovato = _RE_REFRESH.match(attr.get("content", ""))
         if not trovato or int(trovato.group(1)) > _MAX_ATTESA_REFRESH_SEC:
             continue
-        destinazione = _risolvi(url, trovato.group(2).strip("\"'"))
+        destinazione = _risolvi(url, trovato.group(2).strip().strip("\"'"))
         if destinazione and _senza_frammento(destinazione) != _senza_frammento(url):
             return destinazione
     return None
